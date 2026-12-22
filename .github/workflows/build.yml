@@ -1,0 +1,44 @@
+name: Build
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unzip and build
+        run: |
+          rm -rf work
+          if [ ! -f LegendaryArsenal-3.0.1.zip ]; then
+            echo "## Нет файла LegendaryArsenal-3.0.1.zip в корне репозитория" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          unzip -o LegendaryArsenal-3.0.1.zip -d work
+          cd work/mod
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew build 2>&1 | tee ../build.log
+
+      - name: Show errors
+        if: failure()
+        run: |
+          {
+            echo "## Ошибки сборки"
+            echo '```'
+            grep -A2 "error:" work/build.log | head -150 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legendary-mod
+          path: work/mod/build/libs/*.jar
